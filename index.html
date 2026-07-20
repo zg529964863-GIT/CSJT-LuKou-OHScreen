@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=1920, initial-scale=1.0">
+<title>鸿蒙路口智慧屏</title>
+<!-- D-DIN 字体 -->
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- App Shell 模板（远程桌面返回时重建用） -->
+<template id="tpl-shell">
+  <div id="app">
+    <div class="topbar">
+      <div class="topbar-left">
+        <img class="topbar-logo" src="交鸿logo.png" alt="Logo">
+        <span class="topbar-title">鸿蒙路口智慧屏</span>
+      </div>
+      <div class="topbar-right">
+        <div class="topbar-btn" title="切换主题">
+          <svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </div>
+        <div class="topbar-clock" id="topbar-clock">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span class="topbar-time" id="topbar-time">--:--</span>
+        </div>
+        <div class="topbar-user">
+          <div class="topbar-avatar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>
+          <span class="topbar-username">Admin</span>
+        </div>
+      </div>
+    </div>
+    <div class="app-body">
+      <div class="sidebar">
+        <div class="sidebar-item active" data-page="intersections">
+          <svg><circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4m-7.07-2.93 2.83-2.83m8.48-8.48 2.83-2.83M2 12h4m12 0h4M4.93 4.93l2.83 2.83m8.48 8.48 2.83 2.83"/></svg>路口感知
+        </div>
+        <div class="sidebar-item" data-page="recent">
+          <svg><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>最近连接
+        </div>
+        <div class="sidebar-item" data-page="settings">
+          <svg><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>系统设置
+        </div>
+        <div class="sidebar-spacer"></div>
+        <div class="sidebar-item" data-page="logout">
+          <svg><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>退出登录
+        </div>
+      </div>
+      <div class="content-area" id="content"></div>
+    </div>
+  </div>
+</template>
+
+<!-- 路口感知列表 -->
+<template id="tpl-intersections">
+  <div class="page-view">
+    <div class="page-header">
+      <div>
+        <div class="page-title">路口感知</div>
+        <div class="page-subtitle">扫描发现周边路口 · 共 <span id="total-intersections">0</span> 个路口</div>
+      </div>
+      <button class="btn btn-muted" onclick="refreshIntersections()" style="display:flex;align-items:center;gap:6px;">
+        <svg style="width:14px;height:14px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>重新扫描
+      </button>
+    </div>
+    <div class="filter-bar">
+      <div class="filter-tag active" onclick="filterStatus('all')">全部</div>
+      <div class="filter-tag" style="color:var(--live);border-color:rgba(0,229,160,0.2);" onclick="filterStatus('live')">● LIVE</div>
+      <div class="filter-tag" style="color:var(--warn);border-color:rgba(255,190,46,0.2);" onclick="filterStatus('warn')">● WARN</div>
+      <div class="filter-tag" style="color:var(--off);border-color:rgba(255,95,95,0.2);" onclick="filterStatus('offline')">● OFFLINE</div>
+    </div>
+    <div id="intersection-grid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;"></div>
+  </div>
+</template>
+
+<!-- 路口设备 -->
+<template id="tpl-devices">
+  <div class="page-view">
+    <div style="display:flex;align-items:center;gap:16px;margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--divider-subtle);">
+      <div class="btn btn-muted" onclick="App.go('intersections')" style="width:40px;height:40px;display:flex;align-items:center;justify-content:center;padding:0;">
+        <svg style="width:16px;height:16px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      </div>
+      <h2 id="device-intersection-name" class="page-title">路口名称</h2>
+      <span id="device-intersection-id" class="info-value" style="font-family:'D-DIN',sans-serif;">ID</span>
+      <div id="device-intersection-status" class="status status-live" style="margin-left:auto;">
+        <span class="status-dot"></span>LIVE
+      </div>
+    </div>
+    <div class="filter-bar" id="device-type-filters">
+      <div class="filter-tag active" onclick="filterDeviceType('all')">全部</div>
+      <div class="filter-tag" onclick="filterDeviceType('controller')">信号控制机</div>
+      <div class="filter-tag" onclick="filterDeviceType('radar')">雷视一体机</div>
+      <div class="filter-tag" onclick="filterDeviceType('signal')">信号灯</div>
+      <div class="filter-tag" onclick="filterDeviceType('ai')">AI视频检测器</div>
+      <div class="filter-tag" onclick="filterDeviceType('camera')">卡口电警</div>
+      <div class="filter-tag" onclick="filterDeviceType('display')">交通诱导屏</div>
+    </div>
+    <div id="device-grid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;"></div>
+  </div>
+</template>
+
+<!-- 最近连接 -->
+<template id="tpl-recent">
+  <div class="page-view">
+    <div style="margin-bottom:24px;">
+      <div class="page-title">最近连接</div>
+      <div class="page-subtitle">最近操作的设备记录 · 共 <span id="total-recent">0</span> 条</div>
+    </div>
+    <div id="recent-groups"></div>
+    <div id="recent-empty" style="display:none;text-align:center;padding:60px 20px;color:var(--text-tertiary);">暂无最近连接记录</div>
+  </div>
+</template>
+
+<!-- 系统设置 -->
+<template id="tpl-settings">
+  <div class="page-view" style="max-width:600px;">
+    <div class="page-title" style="margin-bottom:24px;">系统设置</div>
+    <div class="glass-card no-click">
+      <h3 style="font-size:14px;font-weight:600;margin-bottom:18px;color:var(--text-secondary);">外观设置</h3>
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--divider-subtle);">
+        <span style="font-size:14px;color:var(--text-secondary);">主题模式</span>
+        <div style="display:flex;gap:4px;background:var(--surface);border-radius:12px;padding:4px;border:1px solid var(--glass-border-subtle);">
+          <button id="theme-light" class="theme-btn" onclick="App.setTheme('light')" style="padding:8px 16px;border-radius:8px;border:none;background:transparent;color:var(--text-tertiary);cursor:pointer;font-size:13px;">☀️ 亮色</button>
+          <button id="theme-dark" class="theme-btn active" onclick="App.setTheme('dark')" style="padding:8px 16px;border-radius:8px;border:none;background:var(--accent-gradient);color:#fff;cursor:pointer;font-size:13px;box-shadow:0 2px 8px rgba(91,141,239,0.2);">🌙 暗色</button>
+        </div>
+      </div>
+    </div>
+    <div class="glass-card no-click" style="margin-top:14px;">
+      <h3 style="font-size:14px;font-weight:600;margin-bottom:18px;color:var(--text-secondary);">连接记录</h3>
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--divider-subtle);">
+        <span style="font-size:14px;color:var(--text-secondary);">最大记录数</span>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button class="btn btn-muted" onclick="adjustMaxRecent(-1)" style="width:34px;height:34px;padding:0;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:bold;">−</button>
+          <span id="max-recent-value" style="font-size:15px;font-weight:700;min-width:48px;text-align:center;">20</span>
+          <button class="btn btn-muted" onclick="adjustMaxRecent(1)" style="width:34px;height:34px;padding:0;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:bold;">+</button>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 0;">
+        <span style="font-size:14px;color:var(--text-secondary);">清空连接记录</span>
+        <button class="btn btn-danger" onclick="clearRecent()">🗑️ 清空所有记录</button>
+      </div>
+    </div>
+    <div class="glass-card no-click" style="margin-top:14px;">
+      <h3 style="font-size:14px;font-weight:600;margin-bottom:18px;color:var(--text-secondary);">关于系统</h3>
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--divider-subtle);">
+        <span style="font-size:14px;color:var(--text-secondary);">系统名称</span><span style="font-size:13px;color:var(--text-tertiary);">鸿蒙路口智慧屏</span>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 0;">
+        <span style="font-size:14px;color:var(--text-secondary);">版本号</span><span style="font-size:13px;color:var(--text-tertiary);">v1.0.0</span>
+      </div>
+    </div>
+  </div>
+</template>
+
+<!-- 初始化 App Shell -->
+<div id="app">
+  <div class="topbar">
+    <div class="topbar-left">
+      <img class="topbar-logo" src="交鸿logo.png" alt="Logo">
+      <span class="topbar-title">鸿蒙路口智慧屏</span>
+    </div>
+    <div class="topbar-right">
+      <div class="topbar-btn" onclick="App.toggleTheme()" title="切换主题">
+        <svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </div>
+      <div class="topbar-clock" id="topbar-clock">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        <span class="topbar-time" id="topbar-time">--:--</span>
+      </div>
+      <div class="topbar-user">
+          <div class="topbar-avatar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>
+          <span class="topbar-username">Admin</span>
+        </div>
+    </div>
+  </div>
+  <div class="app-body">
+    <div class="sidebar">
+      <div class="sidebar-item active" data-page="intersections" onclick="App.go('intersections')">
+        <svg><circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4m-7.07-2.93 2.83-2.83m8.48-8.48 2.83-2.83M2 12h4m12 0h4M4.93 4.93l2.83 2.83m8.48 8.48 2.83 2.83"/></svg>路口感知
+      </div>
+      <div class="sidebar-item" data-page="recent" onclick="App.go('recent')">
+        <svg><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>最近连接
+      </div>
+      <div class="sidebar-item" data-page="settings" onclick="App.go('settings')">
+        <svg><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>系统设置
+      </div>
+      <div class="sidebar-spacer"></div>
+      <div class="sidebar-item" data-page="logout" onclick="App.logout()">
+        <svg><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>退出登录
+      </div>
+    </div>
+    <div class="content-area" id="content"></div>
+  </div>
+</div>
+
+<!-- JS 加载顺序：数据 → 页面 → 核心 -->
+<script src="js/data/mock.js"></script>
+<script src="js/pages/login.js"></script>
+<script src="js/pages/intersections.js"></script>
+<script src="js/pages/devices.js"></script>
+<script src="js/pages/recent.js"></script>
+<script src="js/pages/settings.js"></script>
+<script src="js/pages/remote.js"></script>
+<script src="js/app.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => App.init());
+</script>
+</body>
+</html>
